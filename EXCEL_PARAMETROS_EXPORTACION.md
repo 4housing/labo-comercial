@@ -10,21 +10,21 @@ una hoja nueva llamada exactamente **`Parametros`** (sin acento) con esta estruc
 
 ## Escalares (columna B)
 
-| Celda | Concepto | Valor hoy | Formato |
+| Celda | Concepto | Valor | Formato |
 |-------|----------|-----------|---------|
-| B2  | Margen módulo | 0.35 | proporción (0.35 = 35%) |
-| B3  | Margen opcional | 0.15 | proporción |
-| B4  | Gastos (divisor) | 0.957 | proporción |
-| B5  | Prorrateable infraestructura | 0.08 | proporción |
-| B6  | Prorrateable consumibles | 0.04 | proporción |
-| B7  | Prorrateable seguridad e higiene | 0.01 | proporción |
-| B8  | IVA | 0.21 | proporción |
-| B9  | IIBB | 0.03 | proporción |
-| B10 | IDC | 0.006 | proporción |
-| B11 | Ganancias | 0.20 | proporción |
-| B12 | USD/km/camión — **nacional** | 5 | costo USD |
-| B13 | USD/km/camión — **export** | 10 *(preliminar)* | costo USD |
-| B14 | Aduana / despacho export (fijo por operación) | 1500 *(preliminar)* | costo USD |
+| B2  | Margen módulo | (en la app) | proporción (0.30 = 30%) |
+| B3  | Margen opcional | (en la app) | proporción |
+| B4  | Gastos (divisor) | (en la app) | proporción |
+| B5  | Prorrateable infraestructura | (en la app) | proporción |
+| B6  | Prorrateable consumibles | (en la app) | proporción |
+| B7  | Prorrateable seguridad e higiene | (en la app) | proporción |
+| B8  | IVA | (en la app) | proporción |
+| B9  | IIBB | (en la app) | proporción |
+| B10 | IDC | (en la app) | proporción |
+| B11 | Ganancias | (en la app) | proporción |
+| B12 | USD/km/camión — **nacional** | (en la app) | costo USD |
+| B13 | USD/km/camión — **export** | (en la app) | costo USD |
+| B14 | Aduana / despacho export (fijo por operación) | (en la app) | costo USD |
 
 La columna A es libre para que pongas las etiquetas (el import lee solo la B).
 
@@ -41,7 +41,7 @@ Columnas: **C = SE · D = S · E = M · F = L · G = XL**
 ## Notas importantes
 
 - **Son costos.** El motor les aplica el markup opcional `(1 + margen_opcional) / gastos`
-  (hoy ≈ ×1,2017) para obtener el precio de venta. Cargás costo, la plataforma calcula precio.
+  para obtener el precio de venta. Cargás costo, la plataforma calcula precio.
 - **Flete export**: usa `USD/km/camión export × km × camiones` (misma mecánica que el nacional,
   distinta tarifa). No se le aplica el descuento del 30% por distancia.
 - **Aduana**: un único valor fijo por operación, igual para todos los modelos.
