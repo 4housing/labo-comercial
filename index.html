@@ -1384,7 +1384,7 @@ tr.pr-marcada td{background:#F3F1EC}
 <!-- Modal contraseña -->
 <div class="pass-overlay" id="passOverlay" onclick="closePass(event)">
   <div class="pass-box">
-    <div class="pass-title">⚙ Actualizar Costos</div>
+    <div class="pass-title">⚙ Costos (solo lectura)</div>
     <input class="pass-input" type="password" id="passInput" placeholder="Contraseña"
            onkeydown="if(event.key==='Enter')checkPass(); if(event.key==='Escape')closePass();">
     <div class="pass-error" id="passError">Contraseña incorrecta</div>
@@ -1433,7 +1433,7 @@ tr.pr-marcada td{background:#F3F1EC}
   <button class="nbtn active" onclick="goStep(1)" id="sb1"><span class="nnum">1</span>Modelo y Opcionales</button>
   <button class="nbtn" onclick="goStep(2)" id="sb2"><span class="nnum">2</span>Datos del Cliente</button>
   <button class="nbtn" onclick="goStep(3)" id="sb3"><span class="nnum">3</span>Vista Previa y PDF</button>
-  <button class="nbtn settings" onclick="askPass(4)" id="sb4"><span class="nnum" style="font-size:10px">⚙</span>Actualizar Costos</button>
+  <button class="nbtn settings" onclick="askPass(4)" id="sb4"><span class="nnum" style="font-size:10px">⚙</span>Costos</button>
   <button class="nbtn settings" onclick="askPass(5)" id="sb5"><span class="nnum" style="font-size:10px">📊</span>Análisis</button>
 </div>
 
@@ -1569,15 +1569,12 @@ tr.pr-marcada td{background:#F3F1EC}
   <!-- PANEL 4: Costos -->
   <div class="panel" id="panel4">
     <div class="card">
-      <div class="ctitle">Actualización de Costos</div>
+      <div class="ctitle">Costos <span style="font-size:11px;font-weight:500;letter-spacing:1px;color:var(--mid)">· SOLO LECTURA</span></div>
 
       <div class="cost-section">
         <div class="cost-section-title">Costos de materiales — LABO Modular</div>
-        <div class="cost-note">Actualizá el costo unitario (Mano de Obra + Material) de cada ítem, o <strong>importá el Excel de costeo</strong>. Los precios de venta se recalculan solos. <strong>Cada cambio se guarda automáticamente</strong> con fecha y responsable; usá <strong>Guardar versión</strong> para dejar un hito con nota. <span id="matDirty" style="display:none;color:var(--red);font-weight:600">· cambios sin guardar</span></div>
+        <div class="cost-note" style="border-left:3px solid var(--black);padding-left:10px">🔒 <strong>Este editor es solo lectura.</strong> Los costos se mantienen en el <strong>Master de costos</strong> (app de Compras): Compras actualiza precios, Comercial aprueba la versión y desde ahí se <strong>publica al cotizador</strong>. Acá ves los costos vigentes (versión publicada) y su historial. <span id="matDirty" style="display:none"></span></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-          <label class="btn bp" style="cursor:pointer;margin:0">↑ Importar Excel<input type="file" id="xlsFile" accept=".xlsx,.xlsm" style="display:none" onchange="laboImportExcel(this)"></label>
-          <input type="text" id="verNota" placeholder="Nota (ej: actualización acero set-2026)" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid var(--border);background:var(--white);border-radius:6px;font-size:12px">
-          <button class="btn bp" onclick="laboGuardarVersion('app')">💾 Guardar versión</button>
           <button class="btn bo" onclick="laboVerHistorial()">🕘 Historial</button>
           <button class="btn bo" onclick="laboRecargarUltima()">↻ Recargar última</button>
           <span id="matSaveStatus" style="font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--mid);margin-left:auto"></span>
@@ -4718,6 +4715,10 @@ function resetMargenes(){
 
 // ── Fase 4: costos de materiales, versionado (Supabase) e import Excel ─────────
 var _laboDirty=false, _laboHistCache=[];
+// Desde dic-2026 los costos se editan en el Master de costos (app de Compras) y se publican
+// al cotizador; acá quedan en solo lectura (la base también bloquea las escrituras).
+var LABO_COSTOS_SOLO_LECTURA=true;
+function laboAvisoSoloLectura(){matMsg('🔒 Los costos se editan en el Master de costos (app de Compras) y se publican al cotizador. Este editor es solo lectura.',false);}
 function laboEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function laboMarkDirty(){_laboDirty=true;var b=document.getElementById('matDirty');if(b)b.style.display='';}
 function matMsg(txt,ok){var e=document.getElementById('matMsg');if(!e)return;e.textContent=txt;e.style.display='block';e.style.color=(ok===false)?'var(--red)':'var(--green)';}
@@ -4813,7 +4814,7 @@ function laboRefreshAll(){
   if(sel){var c=document.getElementById('mc_'+sel);if(c)c.classList.add('selected'); upd();}
   var p5=document.getElementById('panel5'); if(p5&&p5.classList.contains('active')){renderAnalisis();}
 }
-function laboSet(path,val){var v=parseFloat(val);if(isNaN(v))v=0;var p=path.split('.');var o=LABO_DATA;for(var i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=v;laboRefreshAll();laboScheduleAutosave();}
+function laboSet(path,val){if(LABO_COSTOS_SOLO_LECTURA){laboAvisoSoloLectura();laboBuildMatEditor();return;}var v=parseFloat(val);if(isNaN(v))v=0;var p=path.split('.');var o=LABO_DATA;for(var i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=v;laboRefreshAll();laboScheduleAutosave();}
 function laboSetPct(path,val){var v=parseFloat(val);if(isNaN(v))v=0;laboSet(path,v/100);}
 function _pnum(label,path,val,step){return '<div class="fg"><label style="font-size:9px">'+label+'</label><input type="number" step="'+(step||1)+'" value="'+val+'" onchange="laboSet(\''+path+'\',this.value)" style="width:150px;padding:8px;border:1px solid var(--border);background:var(--white);border-radius:6px;font-family:\'IBM Plex Mono\',monospace"></div>';}
 function _ppct(label,path,val){return '<div class="fg"><label style="font-size:9px">'+label+'</label><input type="number" step="0.5" value="'+(+(val*100).toFixed(3))+'" onchange="laboSetPct(\''+path+'\',this.value)" style="width:150px;padding:8px;border:1px solid var(--border);background:var(--white);border-radius:6px;font-family:\'IBM Plex Mono\',monospace"></div>';}
@@ -4881,8 +4882,9 @@ function laboBuildMatEditor(){
   H+='</tr><tr><td>Montaje export</td>';
   LABO_MODULAR_ORDER.forEach(function(m){H+='<td><input type="number" step="1" value="'+(LABO_DATA.export.montaje[m]||0)+'" onchange="laboSet(\'export.montaje.'+m+'\',this.value)" style="width:80px"></td>';});
   H+='</tr></tbody></table></div>';
-  H+='<div class="cost-note" style="margin-top:8px">Valores preliminares. Lo ideal es cargarlos en el Excel (hoja <strong>Parametros</strong>) y subirlo; acá quedan como respaldo editable.</div></div>';
+  H+='<div class="cost-note" style="margin-top:8px">'+(LABO_COSTOS_SOLO_LECTURA?'Valores preliminares de exportación (vienen de la versión publicada).':'Valores preliminares. Lo ideal es cargarlos en el Excel (hoja <strong>Parametros</strong>) y subirlo; acá quedan como respaldo editable.')+'</div></div>';
   w.innerHTML=H;
+  if(LABO_COSTOS_SOLO_LECTURA){w.querySelectorAll('input,select,textarea').forEach(function(x){x.disabled=true;x.style.background='var(--grey)';x.style.cursor='not-allowed';});}
 }
 async function laboUserEmail(){try{var s=await _sbClient.auth.getSession();var e=s&&s.data&&s.data.session&&s.data.session.user&&s.data.session.user.email;if(e)return e;}catch(x){}return 'anónimo';}
 function laboSnapshotBase(d){
@@ -4901,8 +4903,9 @@ function laboSnapshotBase(d){
 }
 var _laboAutoId=null,_laboAutoTimer=null;
 function laboSaveStatus(txt,cls){var e=document.getElementById('matSaveStatus');if(!e)return;e.textContent=txt||'';e.style.color=(cls==='err')?'var(--red)':((cls==='ok')?'var(--green)':'var(--mid)');}
-function laboScheduleAutosave(){laboMarkDirty();laboSaveStatus('Editando…');if(_laboAutoTimer)clearTimeout(_laboAutoTimer);_laboAutoTimer=setTimeout(laboAutosave,2500);}
+function laboScheduleAutosave(){if(LABO_COSTOS_SOLO_LECTURA)return;laboMarkDirty();laboSaveStatus('Editando…');if(_laboAutoTimer)clearTimeout(_laboAutoTimer);_laboAutoTimer=setTimeout(laboAutosave,2500);}
 async function laboAutosave(){
+  if(LABO_COSTOS_SOLO_LECTURA)return;
   laboSaveStatus('Guardando…');
   var email=await laboUserEmail();
   var body={usuario:email,tc:LABO_DATA.tc,source:'app-auto',nota:'(autoguardado)',version_label:new Date().toISOString(),data:LABO_DATA};
@@ -4933,6 +4936,7 @@ async function laboAutosave(){
 }
 try{window.addEventListener('beforeunload',function(ev){if(_laboDirty){ev.preventDefault();ev.returnValue='';}});}catch(e){}
 async function laboGuardarVersion(source){
+  if(LABO_COSTOS_SOLO_LECTURA){laboAvisoSoloLectura();return;}
   var nota=(document.getElementById('verNota')||{}).value||'';
   var email=await laboUserEmail();
   var payload={usuario:email,tc:LABO_DATA.tc,nota:nota,source:source||'app',version_label:new Date().toISOString(),data:LABO_DATA};
@@ -4965,7 +4969,7 @@ async function laboVerHistorial(){
   var rows=[];
   try{var r=await _sbFetch('labocomercial_costos_versiones?select=id,created_at,usuario,nota,source,tc,data&order=created_at.desc&limit=30',{method:'GET'});if(r.ok)rows=await r.json();}catch(e){}
   if(!rows.length){try{rows=JSON.parse(localStorage.getItem('labo_costos_hist')||'[]');}catch(e){}}
-  if(!rows.length){box.innerHTML='<div class="cost-note">Sin versiones registradas aún. Guardá la primera con "Guardar versión".</div>';return;}
+  if(!rows.length){box.innerHTML='<div class="cost-note">Sin versiones registradas aún.</div>';return;}
   _laboHistCache=rows;
   var H='<div class="cost-section-title">Historial de costos — precio base por modelo (evolución)</div><div style="overflow-x:auto"><table class="cost-table"><thead><tr><th>Fecha</th><th>Responsable</th><th>Origen</th><th>Nota</th>';
   LABO_MODULAR_ORDER.forEach(function(m){H+='<th>'+m+'</th>';});
@@ -4975,13 +4979,14 @@ async function laboVerHistorial(){
     var f=new Date(v.created_at||v.version_label||Date.now());
     H+='<tr><td>'+f.toLocaleDateString('es-AR')+' '+f.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+'</td><td>'+laboEsc(v.usuario||'—')+'</td><td>'+laboEsc(v.source||'—')+'</td><td>'+laboEsc(v.nota||'')+'</td>';
     LABO_MODULAR_ORDER.forEach(function(m){H+='<td>'+(costs[m]!=null?fmtCot(costs[m]):'—')+'</td>';});
-    H+='<td><button class="btn bo" style="padding:4px 8px;font-size:9px" onclick="laboAplicarVersionIdx('+idx+')">Aplicar</button></td></tr>';
+    H+='<td>'+(LABO_COSTOS_SOLO_LECTURA?'':'<button class="btn bo" style="padding:4px 8px;font-size:9px" onclick="laboAplicarVersionIdx('+idx+')">Aplicar</button>')+'</td></tr>';
   });
   H+='</tbody></table></div>';
   box.innerHTML=H;
 }
-function laboAplicarVersionIdx(i){var v=_laboHistCache[i];if(!v||!v.data)return;LABO_DATA=v.data;laboRefreshAll();laboBuildMatEditor();matMsg('✓ Versión del '+new Date(v.created_at||Date.now()).toLocaleString('es-AR')+' aplicada. Guardá una nueva versión para fijarla como actual.');}
+function laboAplicarVersionIdx(i){if(LABO_COSTOS_SOLO_LECTURA){laboAvisoSoloLectura();return;}var v=_laboHistCache[i];if(!v||!v.data)return;LABO_DATA=v.data;laboRefreshAll();laboBuildMatEditor();matMsg('✓ Versión del '+new Date(v.created_at||Date.now()).toLocaleString('es-AR')+' aplicada. Guardá una nueva versión para fijarla como actual.');}
 function laboImportExcel(input){
+  if(LABO_COSTOS_SOLO_LECTURA){laboAvisoSoloLectura();if(input)input.value='';return;}
   var file=input.files&&input.files[0]; if(!file)return;
   if(typeof XLSX==='undefined'){matMsg('⚠ No cargó la librería XLSX (revisá conexión).',false);return;}
   var reader=new FileReader();
