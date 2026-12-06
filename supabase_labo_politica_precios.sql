@@ -1,9 +1,9 @@
+-- (Ya aplicado en la base. Los valores iniciales se cargaron desde la versión de costos vigente.)
 -- ============================================================================
 -- LABO · Política de precios (rentabilidad) — dic-2026
 -- ============================================================================
 -- Decisión de Pablo (06/12/2026): LABO cotiza con la rentabilidad establecida
--- (margen módulo 35%, opcionales 15%, prorrateables 8% infraestructura + 4%
--- logística & consumibles + 1% seguridad e higiene, factor gastos 0,957) y SOLO
+-- (márgenes, prorrateables y factor gastos vigentes; valores fuera del repo) y SOLO
 -- Pablo puede cambiarla, cuando quiera, desde el cotizador (pestaña Análisis).
 --
 --   · labocomercial_politica_precios: append-only (cada cambio es una fila nueva,
@@ -34,7 +34,7 @@ create table if not exists public.labocomercial_politica_precios (
   usuario text not null default coalesce(auth.jwt() ->> 'email', ''),
   margen_modulo numeric not null check (margen_modulo >= 0 and margen_modulo < 3),
   margen_opcional numeric not null check (margen_opcional >= 0 and margen_opcional < 3),
-  prorrateables jsonb not null,          -- {"infraestructura":0.08,"consumibles":0.04,"seg_higiene":0.01}
+  prorrateables jsonb not null,          -- {"infraestructura":…,"consumibles":…,"seg_higiene":…}
   gastos numeric not null check (gastos > 0.5 and gastos <= 1),
   nota text
 );
@@ -54,10 +54,10 @@ create policy politica_insert on public.labocomercial_politica_precios
 -- Política inicial = la vigente en la versión de costos (VER01).
 insert into public.labocomercial_politica_precios(usuario, margen_modulo, margen_opcional, prorrateables, gastos, nota)
 select 'migracion',
-       coalesce((data->'params'->>'margen_modulo')::numeric, 0.35),
-       coalesce((data->'params'->>'margen_opcional')::numeric, 0.15),
-       coalesce(data->'params'->'prorrateables', '{"infraestructura":0.08,"consumibles":0.04,"seg_higiene":0.01}'),
-       coalesce((data->'params'->>'gastos')::numeric, 0.957),
+       (data->'params'->>'margen_modulo')::numeric,
+       (data->'params'->>'margen_opcional')::numeric,
+       data->'params'->'prorrateables',
+       (data->'params'->>'gastos')::numeric,
        'Política inicial (tomada de la versión de costos vigente)'
   from public.labocomercial_costos_versiones
  where not exists (select 1 from public.labocomercial_politica_precios)
