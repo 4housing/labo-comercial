@@ -29,6 +29,11 @@ CRM y cotizador de la línea **LABO** de 4housing. Parte del portal unificado.
   `compras_mc_publicar_labo()` (SECURITY DEFINER). La base no deja escribir
   `labocomercial_costos_versiones` desde el cliente (`supabase_labo_costos_solo_lectura_master.sql`).
   La lista del externo la sigue publicando la app cuando un editor de LABO abre el cotizador.
+- **Rentabilidad (política de precios):** `labocomercial_politica_precios` (append-only, registro SIG):
+  márgenes módulo/opcionales, prorrateables (infraestructura, logística & consumibles, seg. e higiene)
+  y factor gastos. El cotizador usa la última y pisa los `params` de la versión de costos. Solo la
+  fija quien está en `labocomercial_politica_editores` (hoy Pablo), desde la pestaña Análisis
+  (`supabase_labo_politica_precios.sql`). El resto ve la pestaña Análisis sin poder mover nada.
 
 ## Reglas de trabajo — NO NEGOCIABLES
 
