@@ -1602,17 +1602,20 @@ tr.pr-marcada td{background:#F3F1EC}
   <div class="panel" id="panel5">
     <div class="card">
       <div class="ctitle">Análisis de rentabilidad</div>
-      <div class="cost-note">Herramienta interna (línea Modular). Los precios se derivan del costo: <code>precio = costo × (1 + margen) / 0,957</code>. Movés los márgenes y ves el impacto al instante en toda la línea.</div>
+      <div class="cost-note">Herramienta interna (línea Modular). Los precios se derivan del costo: <code>precio = costo × prorrateables × (1 + margen) / factor gastos</code>. La <strong>rentabilidad vigente</strong> la fija dirección y queda registrada; el cotizador siempre cotiza con ella.</div>
+      <div class="cost-note" id="anPolInfo" style="border-left:3px solid var(--black);padding-left:10px"></div>
       <div class="cost-section">
         <div class="cost-section-title">Modelo y rentabilidad</div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
           <label style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--mid)">Modelo</label>
           <select id="anModel" onchange="renderAnalisis()" style="padding:8px 12px;border:1px solid var(--border);background:var(--white);border-radius:6px;font-size:13px"></select>
-          <button class="btn bo" style="margin-left:auto" onclick="resetMargenes()">↺ Restaurar 35 / 15</button>
+          <button class="btn bo" style="margin-left:auto;display:none" id="anPolDescartar" onclick="resetMargenes()">↺ Descartar cambios</button>
+          <button class="btn bp" style="display:none" id="anPolGuardar" onclick="laboGuardarPolitica()">💾 Guardar rentabilidad</button>
         </div>
         <div class="an-slider"><label>Margen módulo</label><input type="range" id="anRangeMod" min="0" max="70" step="1" oninput="document.getElementById('anRvMod').textContent=this.value+'%';setMargen('modulo',this.value)"><span class="rv" id="anRvMod">—</span></div>
         <div class="an-slider"><label>Margen opcionales</label><input type="range" id="anRangeOpc" min="0" max="70" step="1" oninput="document.getElementById('anRvOpc').textContent=this.value+'%';setMargen('opcional',this.value)"><span class="rv" id="anRvOpc">—</span></div>
-        <div class="cost-note" style="margin-top:12px">Impuestos y gastos (fijos): IVA 21% · IIBB 3% · IDC 0,6% · Ganancias 20% · factor gastos 0,957 · Prorrateables 13%.</div>
+        <div id="anPolExtra" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px"></div>
+        <div class="cost-note" style="margin-top:12px" id="anPolTax"></div>
       </div>
       <div class="an-kpis" id="anKpis"></div>
       <div class="cost-section">
@@ -4532,6 +4535,73 @@ const LABO_OPC_MAP = {
 };
 function laboCfgDefault(){const c={};LABO_DATA.config.forEach(function(dim){var def=dim.options.find(function(o){return o.default;})||dim.options[0];c[dim.key]=def.value;});return c;}
 let laboCfg = laboCfgDefault();
+// ── Política de precios (rentabilidad) ─────────────────────────────────────────
+// La fija solo quien está en labocomercial_politica_editores (hoy Pablo); cada cambio
+// es una fila nueva en labocomercial_politica_precios (registro SIG). El cotizador
+// siempre cotiza con la última; el resto del equipo la ve pero no la mueve.
+var LABO_POLITICA=null, _laboFijaRent=false, _laboPolDirty=false;
+async function laboCargarPolitica(){
+  try{
+    var r=await _sbFetchRaw('labocomercial_politica_precios?select=*&order=created_at.desc&limit=1',{method:'GET'});
+    if(r.ok){var rows=await r.json(); LABO_POLITICA=(rows&&rows[0])||null;}
+  }catch(e){console.warn('laboCargarPolitica:',e);}
+  try{
+    var f=await _sbFetchRaw('rpc/labocomercial_fija_rentabilidad',{method:'POST',body:'{}'});
+    _laboFijaRent=f.ok?((await f.json())===true):false;
+  }catch(e){_laboFijaRent=false;}
+}
+function laboAplicarPolitica(){
+  var P=LABO_POLITICA; if(!P||!LABO_DATA||!LABO_DATA.params)return;
+  LABO_DATA.params.margen_modulo=+P.margen_modulo; LABO_DATA.params.margen_opcional=+P.margen_opcional;
+  LABO_DATA.params.gastos=+P.gastos;
+  var pr=P.prorrateables||{}; LABO_DATA.params.prorrateables={infraestructura:+pr.infraestructura||0,consumibles:+pr.consumibles||0,seg_higiene:+pr.seg_higiene||0};
+  _laboPolDirty=false;
+}
+function laboPolMarcar(){
+  _laboPolDirty=true;
+  ['anPolGuardar','anPolDescartar'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display=_laboFijaRent?'':'none';});
+  laboPolInfo();
+}
+function laboPolInfo(){
+  var el=document.getElementById('anPolInfo'); if(!el)return;
+  var P=LABO_POLITICA, f=P?new Date(P.created_at):null;
+  var vig=P?('Rentabilidad vigente desde el <strong>'+f.toLocaleDateString('es-AR')+'</strong>'+(P.usuario&&P.usuario!=='migracion'?' · fijada por '+laboEsc(P.usuario):' · inicial')+(P.nota?' · «'+laboEsc(P.nota)+'»':'')+'.'):'Sin política registrada: se usan los valores de la versión de costos.';
+  el.innerHTML='🔒 '+vig+(_laboFijaRent?(_laboPolDirty?' <span style="color:var(--red);font-weight:600">· Cambios sin guardar: el cotizador de esta sesión ya los usa; guardalos para que queden para todos.</span>':' Podés cambiarla y guardarla.'):' Solo dirección la puede cambiar.');
+  var x=document.getElementById('anPolExtra'), P2=LABO_DATA.params, pr=P2.prorrateables;
+  if(x){
+    var dis=_laboFijaRent?'':' disabled';
+    var inp=function(lbl,key,val,step){return '<div class="fg"><label style="font-size:9px">'+lbl+'</label><input type="number" step="'+step+'" value="'+val+'"'+dis+' onchange="laboPolSet(\''+key+'\',this.value)" style="width:120px;padding:7px;border:1px solid var(--border);border-radius:6px'+(dis?';background:var(--grey)':'')+'"></div>';};
+    x.innerHTML=inp('Infraestructura (%)','infraestructura',+(pr.infraestructura*100).toFixed(3),0.5)+inp('Logística & consumibles (%)','consumibles',+(pr.consumibles*100).toFixed(3),0.5)+inp('Seguridad e higiene (%)','seg_higiene',+(pr.seg_higiene*100).toFixed(3),0.5)+inp('Factor gastos','gastos',P2.gastos,0.001);
+  }
+  var t=document.getElementById('anPolTax');
+  if(t)t.innerHTML='Prorrateables '+(+((laboProrr()-1)*100).toFixed(2))+'% sobre el costo del módulo (materiales, contratistas, M.O.D. y configuración; no sobre equipamiento ni opcionales) · factor gastos '+P2.gastos+' · IVA 21% · IIBB 3% · IDC 0,6% · Ganancias 20%.';
+  ['anRangeMod','anRangeOpc'].forEach(function(id){var r=document.getElementById(id);if(r)r.disabled=!_laboFijaRent;});
+}
+function laboPolSet(key,val){
+  if(!_laboFijaRent){laboPolInfo();return;}
+  var v=parseFloat(val); if(isNaN(v))return;
+  if(key==='gastos'){ if(v<=0.5||v>1){alert('El factor gastos tiene que estar entre 0,5 y 1.');laboPolInfo();return;} LABO_DATA.params.gastos=v; }
+  else LABO_DATA.params.prorrateables[key]=v/100;
+  laboBuildModularCostos(); buildGrid();
+  if(sel){var c=document.getElementById('mc_'+sel);if(c)c.classList.add('selected'); upd();}
+  laboPolMarcar(); renderAnalisis();
+}
+async function laboGuardarPolitica(){
+  if(!_laboFijaRent)return;
+  var P=LABO_DATA.params;
+  var nota=prompt('Nota del cambio (queda registrada):\n\nMargen módulo '+Math.round(P.margen_modulo*100)+'% · opcionales '+Math.round(P.margen_opcional*100)+'% · prorrateables '+(+((laboProrr()-1)*100).toFixed(2))+'% · factor '+P.gastos,'');
+  if(nota===null)return;
+  try{
+    var r=await _sbFetchRaw('labocomercial_politica_precios',{method:'POST',headers:{'Prefer':'return=representation'},
+      body:JSON.stringify({usuario:await laboUserEmail(),margen_modulo:P.margen_modulo,margen_opcional:P.margen_opcional,prorrateables:P.prorrateables,gastos:P.gastos,nota:nota||null})});
+    if(!r.ok)throw new Error((await r.text())||('HTTP '+r.status));
+    var j=await r.json(); LABO_POLITICA=j&&j[0]||LABO_POLITICA; _laboPolDirty=false;
+    ['anPolGuardar','anPolDescartar'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display='none';});
+    laboPolInfo();
+    laboPublicarListaSiCambio();   // el vendedor externo pasa a cotizar con la nueva rentabilidad
+    alert('✓ Rentabilidad guardada. Desde ahora todo el cotizador de LABO (y la lista del vendedor externo) usa estos valores.');
+  }catch(e){alert('No se pudo guardar la rentabilidad: '+(e.message||e));}
+}
 function laboProrr(){var p=LABO_DATA.params.prorrateables;return 1+p.infraestructura+p.consumibles+p.seg_higiene;}
 function laboItemsCost(items,model){var s=0;(items||[]).forEach(function(it){s+=(it.qty[model]||0)*(it.mo+it.mat);});return s;}
 function laboOptCost(opt,model){return laboItemsCost(opt.items,model);}
@@ -4651,6 +4721,7 @@ function buildAnalisis(){
   var mm=document.getElementById('anRangeMod'),mo=document.getElementById('anRangeOpc');
   if(mm){mm.value=Math.round(LABO_DATA.params.margen_modulo*100);var rv=document.getElementById('anRvMod');if(rv)rv.textContent=mm.value+'%';}
   if(mo){mo.value=Math.round(LABO_DATA.params.margen_opcional*100);var rv2=document.getElementById('anRvOpc');if(rv2)rv2.textContent=mo.value+'%';}
+  laboPolInfo();
   renderAnalisis();
 }
 function renderAnalisis(){ if(!document.getElementById('anKpis'))return; renderAnKpis(); renderAnStack(); renderAnCompareChart(); renderAnRubrosChart(); renderAnTables(); }
@@ -4699,15 +4770,18 @@ function renderAnTables(){
     tt.innerHTML=H;}
 }
 function setMargen(tipo,val){
+  if(!_laboFijaRent){buildAnalisis();return;}
   var v=parseFloat(val); if(isNaN(v))return;
   if(tipo==='modulo')LABO_DATA.params.margen_modulo=v/100; else LABO_DATA.params.margen_opcional=v/100;
   laboBuildModularCostos(); buildGrid();
   if(sel){var c=document.getElementById('mc_'+sel);if(c)c.classList.add('selected');}
   if(sel)upd();
+  laboPolMarcar();
   renderAnalisis();
 }
 function resetMargenes(){
-  LABO_DATA.params.margen_modulo=0.35; LABO_DATA.params.margen_opcional=0.15;
+  laboAplicarPolitica();
+  ['anPolGuardar','anPolDescartar'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display='none';});
   laboBuildModularCostos(); buildGrid();
   if(sel){var c=document.getElementById('mc_'+sel);if(c)c.classList.add('selected'); upd();}
   buildAnalisis();
@@ -4954,9 +5028,10 @@ async function laboGuardarVersion(source){
   }
 }
 async function laboLoadCostos(){
+  if(laboRecibeCostos()) await laboCargarPolitica();
   try{
     var r=await _sbFetch('labocomercial_costos_versiones?select=data&order=created_at.desc&limit=1',{method:'GET'});
-    if(r.ok){var rows=await r.json();if(rows&&rows.length&&rows[0].data){LABO_DATA=rows[0].data;laboRefreshAll();var me=document.getElementById('matEditor');if(me&&me.innerHTML)laboBuildMatEditor();return true;}}
+    if(r.ok){var rows=await r.json();if(rows&&rows.length&&rows[0].data){LABO_DATA=rows[0].data;laboAplicarPolitica();laboRefreshAll();var me=document.getElementById('matEditor');if(me&&me.innerHTML)laboBuildMatEditor();return true;}}
   }catch(e){}
   try{var c=localStorage.getItem('labo_costos_last');if(c){LABO_DATA=JSON.parse(c);laboRefreshAll();return true;}}catch(e){}
   return false;
